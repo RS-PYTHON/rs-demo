@@ -204,6 +204,22 @@ def _init_dask_cluster_venv(
         printflush(f"Get existing dask cluster: {existing!r}")
         cluster = gateway.connect(existing)
 
+        # An existing cluster is reused as it is: warn if it misses
+        # requested environment variables
+        if requested_env := kwargs.get("environment"):
+            report = next(rep for rep in clusters if rep.name == existing)
+            existing_env = (report.options or {}).get("environment") or {}
+            if missing := {
+                key: value
+                for key, value in requested_env.items()
+                if existing_env.get(key) != value
+            }:
+                printflush(
+                    f"⚠️ The existing dask cluster {existing!r} was created "
+                    "without these environment variables, shut it down to "
+                    f"create it again with them: {json.dumps(missing)}",
+                )
+
     # Else create one
     else:
         if local_mode:
@@ -231,7 +247,16 @@ def _init_dask_cluster_venv(
                 "scheduler_extra_container_config": scheduler_extra_container_config,
             } | kwargs
 
-        valid_options = list(gateway.cluster_options())
+        cluster_options = gateway.cluster_options()
+        valid_options = list(cluster_options)
+
+        # The "environment" option replaces all the default environment
+        # variables of the gateway (S3 endpoint...), so add the requested
+        # variables to the default ones instead
+        if ("environment" in options) and ("environment" in valid_options):
+            default_env = dict(cluster_options["environment"])
+            options["environment"] = default_env | options["environment"]
+
         discard = [o for o in options if o not in valid_options]
         if discard:
             printflush(f"Discard invalid gateway options: {json.dumps(discard)}")
@@ -391,9 +416,25 @@ def init_dask_cluster_mockup_venv(
     )
 
 
+# Dask configuration of the S1 ARD scheduler and workers, and of the EOPF
+# processes that run in the workers.
+# The S1 ARD tasks hold the GIL for minutes (numba interpolation of
+# s1_ard_core, without nogil), which blocks the event loop of their worker:
+# with the default 30s TCP timeout, the scheduler closes its connection to
+# the worker and removes it, which loses the data scattered on this worker by
+# the processor, so its tasks fail with "FutureCancelledError: ... cancelled
+# for reason: already forgotten". A dead worker pod still closes its
+# connections at once, so the longer timeouts don't delay its detection.
+S1ARD_DASK_ENVIRONMENT = {
+    "DASK_DISTRIBUTED__COMM__TIMEOUTS__TCP": "300s",
+    "DASK_DISTRIBUTED__SCHEDULER__WORKER_TTL": "10m",
+}
+
+
 def init_dask_cluster_s1ard_venv(
     image: str = "",
     cluster_label: str = "",
+    environment: dict | None = None,
     **kwargs,
 ):
     """Read existing or create new dask cluster."""
@@ -402,6 +443,7 @@ def init_dask_cluster_s1ard_venv(
         python_packages=["eopf", "s1-ard"],
         cluster_label=cluster_label or dpr_label(image, "dask-s1ard"),
         local_mode_address="DASK_GATEWAY_S1ARD_ADDRESS",
+        environment=S1ARD_DASK_ENVIRONMENT | (environment or {}),
         **kwargs,
     )
 
