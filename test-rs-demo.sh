@@ -100,6 +100,28 @@ set -e
 docker cp jupyter:/tmp/notebook-outputs/. "${OUTPUT_DIR}/" 2>/dev/null || true
 
 #############################
+# Check the blocking calls
+#############################
+
+# In the debug docker images, BlockBuster is activated in local mode (INSTALLED_BLOCKBUSTER=true and
+# RSPY_LOCAL_MODE=true). It raises a BlockingError when a service calls a blocking function from an asyncio event loop.
+# The error and its traceback are written in the service logs: save them (with the lines before, for the traceback).
+BLOCKING_LOG="${OUTPUT_DIR}/blocking-errors.log"
+docker compose -f "${COMPOSE_FILE}" logs --no-color 2>&1 | grep -B 15 "BlockingError" > "${BLOCKING_LOG}" || true
+BLOCKING_ERRORS=$(grep -c "BlockingError" "${BLOCKING_LOG}" || true)
+
+if [[ ${BLOCKING_ERRORS} -ne 0 ]]; then
+  set +x
+  echo ""
+  echo "#############################################"
+  echo "# ❌ BlockBuster detected blocking calls in the services (${BLOCKING_ERRORS} BlockingError found)"
+  echo "# 📋 Showing the first 300 lines, the full log is in: ${BLOCKING_LOG}"
+  echo "#############################################"
+  head -n 300 "${BLOCKING_LOG}"
+  set -x
+fi
+
+#############################
 # Handle failure
 #############################
 
@@ -135,6 +157,14 @@ fi
 #############################
 
 docker compose -f "${COMPOSE_FILE}" down -v
+
+if [[ ${BLOCKING_ERRORS} -ne 0 ]]; then
+  echo ""
+  echo "#############################################"
+  echo "# ❌ Notebooks succeeded but BlockBuster detected blocking calls in the services"
+  echo "#############################################"
+  exit 1
+fi
 
 echo ""
 echo "#############################################"
