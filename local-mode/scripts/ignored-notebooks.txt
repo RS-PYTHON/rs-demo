@@ -47,3 +47,6 @@ notebooks/sprints/sprint36/adf_conversion_flow/adf_conversion_flow.ipynb
 
 # Does not work in the ci/cd because all processors are not run
 notebooks/sprints/sprint37/1044_several_python_dask.ipynb
+
+# Ignore CRISTAL L0 ADF initialization, requires private S3 input bucket and AES key
+notebooks/init-catalog/init-catalog-cristal-l0.ipynb
