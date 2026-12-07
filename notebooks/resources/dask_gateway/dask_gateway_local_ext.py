@@ -25,6 +25,7 @@ class NamedLocalClusterConfig(LocalClusterConfig):
         config=True,
         help="Logical name supplied by the client",
     )
+    image = Unicode("", config=True, help="Image used by the local Dask gateway")
 
     # Fix for a dask-gateway bug in version 2026.3.0 - TO BE REMOVED WHEN FIXED
     # In the original config (here: https://github.com/dask/dask-gateway/blob/82efdfabf723b0ff382255898a2671ebc57583be/dask-gateway-server/dask_gateway_server/backends/base.py#L244), # pylint: disable=line-too-long
