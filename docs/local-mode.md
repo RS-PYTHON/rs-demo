@@ -110,3 +110,51 @@ The CI runs all the notebooks in local mode, with the
 [`run-notebooks.sh`](https://github.com/RS-PYTHON/rs-demo/blob/develop/local-mode/run-notebooks.sh) script, to test
 the Docker images before publishing them (see [Repositories and CI/CD](https://github.com/RS-PYTHON/rs-documentation/blob/develop/docs/developers/ci-cd.md)).
 The notebooks listed in `local-mode/scripts/ignored-notebooks.txt` are skipped.
+
+## Detect blocking calls with BlockBuster
+
+The rs-server services and rs-dpr-service are asynchronous: a blocking call made from an asyncio event loop (file or
+network I/O, `time.sleep`, a synchronous HTTP or database client...) freezes all the requests of the service.
+[BlockBuster](https://github.com/cbornet/blockbuster) detects these calls and raises a `BlockingError` at the place of
+the call. The local mode is where it is used to test the whole system:
+
+- In the Docker images built by the CI for the branches (including the `latest` images of `develop`), BlockBuster is
+  installed and `INSTALLED_BLOCKBUSTER=true`. It is activated at the startup of a service if `RSPY_LOCAL_MODE` is also
+  true, which is the case in local mode (`local-mode/.env`). The services log a warning:
+  `BlockBuster is activated: blocking calls in the event loops will be reported as errors`.
+- **It is disabled in production**: the release images (built from a git tag) don't contain BlockBuster, and the
+  clusters run with `RSPY_LOCAL_MODE=0` (see `docker-compose-cluster.yml`).
+- After running the notebooks, [`test-rs-demo.sh`](https://github.com/RS-PYTHON/rs-demo/blob/develop/test-rs-demo.sh)
+  searches the logs of each service for `BlockingError: Blocking call to`. If some are found, it writes them with
+  their traceback in `local-mode/notebook-outputs/blocking-errors.log`, prints the beginning of this file, and exits
+  with an error **even if all the notebooks succeeded**.
+
+To check it on your computer, run the services and the notebooks, then search the logs:
+
+```shell
+cd local-mode
+docker compose logs --no-log-prefix | grep -B 30 -A 10 "BlockingError: Blocking call to"
+```
+
+A `BlockingError` is a bug of the service that logged it, not of the notebooks: the traceback tells which function
+called which blocking function (e.g. `Blocking call to io.TextIOWrapper.read`, `os.stat` or `socket.socket.connect`).
+The errors can also appear after a `--- Logging error ---` line (Python doesn't raise the exceptions of the log
+handlers, it prints them), or be hidden behind a `500` response or a failed job when the code catches the exception.
+Fix it in the repository of the service, usually by running the blocking function in a thread:
+
+```python
+# Before: BlockingError: Blocking call to io.TextIOWrapper.read
+with open(path, encoding="utf-8") as f:
+    content = json.load(f)
+
+# After
+def read_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+content = await asyncio.to_thread(read_json, path)
+```
+
+See the developer documentation of [rs-server](https://github.com/RS-PYTHON/rs-server/blob/develop/docs/doc/dev/developer_manual.md#detect-blocking-calls-with-blockbuster)
+and [rs-dpr-service](https://github.com/RS-PYTHON/rs-dpr-service/blob/develop/docs/doc/index.md#detect-blocking-calls-with-blockbuster)
+for the other kinds of errors, the unit tests, and how to allow a harmless blocking call.
