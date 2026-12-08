@@ -301,7 +301,6 @@ services:
     environment:
       KUBERNETES_SERVICE_HOST: k3s
       KUBERNETES_SERVICE_PORT: "6443"
-      DPR_PROCESSING_IN_KUBERNETES_JOB: "true"
       DPR_PROCESSING_JOB_NAMESPACE: processing
       DPR_PROCESSING_JOB_S3_SECRET: rs-dpr-service-obs
       DPR_PROCESSING_JOB_CONFIG: /etc/rs-dpr-service/processing_job.yaml

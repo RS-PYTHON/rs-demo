@@ -31,16 +31,8 @@ template:
             imagePullPolicy: IfNotPresent
             resources:
               requests:
-                cpu: 250m
-                memory: 1Gi
+                cpu: 500m
+                memory: 4Gi
               limits:
                 cpu: "1"
-                memory: 2Gi
-resources:
-  s3l0:
-    requests:
-      cpu: 250m
-      memory: 2Gi
-    limits:
-      cpu: "1"
-      memory: 4Gi
+                memory: 4Gi
