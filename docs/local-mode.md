@@ -93,6 +93,7 @@ rs-dpr-service: the images built with the `latest-temp-cicd` tag are tagged `lat
 Only the image tag includes the Python and Dask versions; the service and nginx upstream are named `rs-dpr-service`.
 
 The Job template is in `local-mode/k3s/processing_job.yaml`: its resource requests and limits apply to the driver,
+with shared defaults for every processor (requests: 500m CPU / 4Gi memory; limits: 1 CPU / 4Gi memory),
 separately from `DASK_MEMORY_EOPF` and `DASK_CORES_EOPF` for the Dask workers. It uses `hostNetwork` and the Docker
 DNS to reach the Compose services. `k3s/rbac.yaml` mirrors the permissions of the rs-dpr-service Helm chart;
 keep these permissions in sync when the chart changes. This local setup does not configure a ResourceQuota or
@@ -115,15 +116,24 @@ your rs-server repository is in `/my/local/rs-server`:
         - /my/local/rs-server/services/adgs/config:/usr/local/lib/python3.13/site-packages/config
     ```
 
-3. Run it: `docker compose down -v; docker compose -f docker-compose-debug.yml up`
+3. Run it: `docker compose -f docker-compose-debug.yml up -d`
 
 The same method applies to the rs-client-libraries source code in the `jupyter` and `prefect-*` containers, or to
 the rs-dpr-service source code. To debug with breakpoints, attach your IDE to the containers, e.g. with the
 [Visual Studio Code Dev Containers](https://code.visualstudio.com/docs/devcontainers/attach-container) extension.
-To debug the EOPF and processor code, run the
-[standalone runner](https://github.com/RS-PYTHON/rs-dpr-service/blob/develop/docs/doc/index.md#experimental-standalone-driver)
-with the processor dependencies and a payload, or build and import a modified processor image for the Job.
-The experimental LocalCluster configuration runs inside the driver Job when Jobs are enabled.
+
+### Debug EOPF and processor code
+
+Follow [Debug a processor locally](https://github.com/RS-PYTHON/rs-documentation/blob/develop/docs/developers/debug-processor.md)
+for the complete VS Code tutorial: use an existing processor image, mount the processor checkout, prepare a
+private configuration copy, and launch EOPF directly with a single-process Dask `LocalCluster`.
+Attaching only to rs-dpr-service or to the normal runner does not automatically debug the processor subprocess.
+The old processor/service `localcluster` image is not required.
+
+For local SeaweedFS, connect the debug container to `rspy-network` and use `http://seaweedfs-s3:9000`.
+Neither k3s nor a Gateway cluster is needed for this debug execution.
+Normal API executions still run in Jobs; their experimental `local_cluster` setting creates a `LocalCluster`
+inside the driver pod, not inside rs-dpr-service.
 
 ## Run all the notebooks
 
