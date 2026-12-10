@@ -28,6 +28,9 @@ Unlike the papermill command line:
   Prefect.
 - Only the outputs of the notebook are printed, without the papermill
   messages around them ("Executing Cell 1"...).
+- The notebook runs in its own directory, as in Jupyter, so it can read the
+  files next to it with relative paths. The papermill command line runs it
+  in the current directory.
 """
 
 import json
@@ -160,6 +163,7 @@ def _main() -> None:
                 parameters=parameters,
                 log_output=True,
                 progress_bar=False,
+                cwd=os.path.dirname(os.path.abspath(input_path)),
                 config=config,
             )
         except PapermillExecutionError as error:
