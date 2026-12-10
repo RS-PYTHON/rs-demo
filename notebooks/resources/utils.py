@@ -386,7 +386,11 @@ def stage_single_item(
         + "&limit=1&ids="
         + item.id
     )
-    return stage_data(link, [item.id], catalog_collection.id)
+    # The catalog returns the collection id prefixed by its owner, but stage_data expects the short name
+    collection_name = catalog_collection.id
+    if owner := catalog_collection.extra_fields.get("owner"):
+        collection_name = collection_name.removeprefix(f"{owner}_")
+    return stage_data(link, [item.id], collection_name)
 
 
 def temporary_fix_adgs_feature(items_collection):
