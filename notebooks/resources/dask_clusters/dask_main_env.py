@@ -25,6 +25,7 @@ from IPython.display import Markdown, display
 from resources import utils
 from resources.dask_clusters import dask_utils
 from resources.dask_clusters.dask_utils import local_mode
+from resources.notebook_runner import papermill_command, papermill_env
 from rs_client.ogcapi.dpr_client import ClusterInfo
 
 try:
@@ -57,14 +58,8 @@ async def _init_dask_cluster_main_env(
 
     # Use papermill to call the notebook in a subprocess.
     # It will use the venv kernel that is defined in the notebook.
-    params = [e for key, value in kwargs.items() for e in ["-p", key, str(value)]]
-    cmd = [
-        "papermill",
-        str(notebook_path),
-        f"{Path.home()}/.papermill.ipynb",
-        "--log-output",
-        *params,
-    ]
+    output_path = f"{Path.home()}/.papermill.ipynb"
+    cmd = papermill_command(notebook_path, output_path, kwargs)
 
     # Display markdown link to the notebook
     relative_from_home = str(notebook_path.relative_to(Path.home(), walk_up=True))
@@ -92,9 +87,9 @@ async def _init_dask_cluster_main_env(
                 prefect_values,
             )
 
-    print(f"[{name}] Command line: {' '.join(cmd)!r}")
     proc = await asyncio.create_subprocess_exec(
         *cmd,
+        env=papermill_env(),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
     )

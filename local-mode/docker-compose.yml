@@ -158,7 +158,8 @@ services:
 
       CATALOG_METADATA_TITLE: "RS-PYTHON STAC Catalog"
       ENABLE_TRANSACTIONS_EXTENSIONS: 1
-      CORS_METHODS: 'GET,POST,OPTIONS'
+      # Allow STAC Browser management requests across origins.
+      CORS_METHODS: 'GET,POST,PUT,PATCH,DELETE,OPTIONS'
       CORS_CREDENTIALS: "true"
       CORS_HEADERS: '*'
       PREFIX_PATH: "/catalog"
@@ -435,17 +436,14 @@ services:
     env_file:
       - .env
     environment:
-      SB_authConfig: |
-            {
-              "type": "openIdConnect",
-              "openIdConnectUrl": "https://iam.dev-rspy-ovh.esa-copernicus.eu/realms/rspy/.well-known/openid-configuration",
-              "oidcConfig": {
-                "client_id": "fastapi_public"
-              }
-            }
+      # Local Catalog is anonymous; do not start OIDC login on API errors.
+      SB_authConfig: "null"
       SB_allowExternalAccess: false
       SB_historyMode: history
       SB_catalogUrl: http://127.0.0.1:8003/catalog
+      # Local Catalog needs no login; keep the real OPTIONS permission check.
+      SB_transactionsRequireLogin: "false"
+      SB_transactionsRequirePreflight: "true"
       SB_detectLocaleFromBrowser: true
       SB_socialSharing: email,bsky,mastodon
       SB_displayOverviewsForChildren: "true"
