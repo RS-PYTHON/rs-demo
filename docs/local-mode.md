@@ -11,6 +11,8 @@ The differences with the cluster mode are summarised in
 ## Prerequisites
 
 - [Docker](https://docs.docker.com/engine/install/) with the Compose plugin.
+- A machine that can run a **privileged** k3s container. Only use this setup on a trusted development machine or CI
+  runner: privileged containers have extensive access to the host. Rootless Podman is not supported by this setup.
 - A GitHub [personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
   (classic) with the `read:packages` permission, to pull the Docker images from the
   [GitHub Container Registry](https://github.com/orgs/RS-PYTHON/packages).
@@ -32,9 +34,22 @@ cd local-mode
 docker compose pull
 
 # Run all the services. Always remove the volumes before, or the catalog database initialisation fails.
-# In case of port conflicts, you can remove all your running containers with: docker rm -f $(docker ps -aq)
 docker compose down -v; docker compose up  # add -d to run in the background
 ```
+
+The service and processor images must include the Kubernetes Job launcher and the runner respectively.
+For a private processor image, k3s cannot use Docker's registry login automatically. After Compose starts, import
+the image already pulled by Docker (repeat for each processor you intend to run):
+
+```shell
+bash k3s/import-image.sh dask-eopf-mockup
+# e.g. bash k3s/import-image.sh dask-l0 dask-s1ard
+# Also import dask-cpm3 when running a SAFE conversion.
+```
+
+The k3s image store is separate from Docker's and persists across `docker compose down`, but **not** across
+`docker compose down -v`. Re-import the images after removing the volumes. The notebook CI imports the mockup
+automatically, including when a test tag is used.
 
 Near the end of the logs, the Jupyter server displays its URL, e.g.
 `http://127.0.0.1:8888/lab?token=612cb124335d9ab80a5a6414631a7df186b2401234050001`. Open it in your browser (the token
@@ -60,7 +75,8 @@ The [docker-compose.yml](https://github.com/RS-PYTHON/rs-demo/blob/develop/local
 |---|---|---|
 | `nginx` | <http://localhost> | Exposes the services behind a single address, like the Envoy Gateway in cluster mode. The Swagger page is at <http://localhost/docs> (for display only). |
 | `rs-server-*` | e.g. <http://localhost:8001/docs> (AUXIP), <http://localhost:8002/docs> (CADIP), <http://localhost:8003/catalog/api.html> (catalog), <http://localhost:8005/docs> (PRIP) | The rs-server services. |
-| `rs-dpr-service_py<python>-<dask>` | | rs-dpr-service, one container per Python and Dask version. |
+| `rs-dpr-service` | | rs-dpr-service; EOPF processing and SAFE conversions each run in a Kubernetes Job. |
+| `k3s`, `k3s-init` | | A local Kubernetes server for driver Jobs, and a one-shot initializer for RBAC, S3 credentials and the service account token. |
 | `adgs-station`, `cadip-station`, `lta-station`, `prip-station` | | Mockups of the stations, from [rs-testmeans](https://github.com/RS-PYTHON/rs-testmeans). |
 | `stac-browser-*` | <http://localhost:8101> (AUXIP), <http://localhost:8102> (CADIP), <http://localhost:8103> (catalog), <http://localhost:8105> (PRIP) | The STAC browsers. |
 | `prefect-server`, `prefect-worker-*` | <http://localhost:4200> | The Prefect server and one worker per work pool. |
@@ -75,8 +91,17 @@ The configuration of the services (stations, buckets...) is in the
 If pulling an rs-dpr-service image fails with `manifest unknown` after a Python or Dask version change, check the
 [publication workflow](https://github.com/RS-PYTHON/rs-dpr-service/actions/workflows/publish-binaries.yml) of
 rs-dpr-service: the images built with the `latest-temp-cicd` tag are tagged `latest` only after the demo tests pass.
-Keep the names of the rs-dpr-service services in `docker-compose.yml` and of their upstream hosts in `nginx.conf`
-synchronised when changing these versions.
+Only the image tag includes the Python and Dask versions; the service and nginx upstream are named `rs-dpr-service`.
+
+The Job template is in `local-mode/k3s/processing_job.yaml`: its resource requests and limits apply to the driver,
+with shared defaults for every processor (requests: 500m CPU / 16Gi memory; limits: 1 CPU / 16Gi memory),
+separately from `DASK_MEMORY_EOPF` and `DASK_CORES_EOPF` for Dask workers. The template uses `IfNotPresent` so k3s
+runs images imported from Docker, plus `hostNetwork` and the Docker DNS to reach Compose services. EOPF Jobs connect
+to their Dask cluster; SAFE conversion Jobs use the CPM3 image and a local threaded Dask scheduler. The service
+logs Job creation and Pod readiness, relays runner logs, and reconnects if Kubernetes interrupts a log stream.
+`k3s/rbac.yaml` mirrors the permissions of the rs-dpr-service Helm chart; keep these permissions in sync when the
+chart changes. This local setup does not configure a ResourceQuota or LimitRange. The k3s ServiceAccount token is
+stored in a Docker volume, not in the service image.
 
 ## Test your local source code
 
@@ -95,14 +120,24 @@ your rs-server repository is in `/my/local/rs-server`:
         - /my/local/rs-server/services/adgs/config:/usr/local/lib/python3.13/site-packages/config
     ```
 
-3. Run it: `docker compose down -v; docker compose -f docker-compose-debug.yml up`
+3. Run it: `docker compose -f docker-compose-debug.yml up -d`
 
 The same method applies to the rs-client-libraries source code in the `jupyter` and `prefect-*` containers, or to
 the rs-dpr-service source code. To debug with breakpoints, attach your IDE to the containers, e.g. with the
 [Visual Studio Code Dev Containers](https://code.visualstudio.com/docs/devcontainers/attach-container) extension.
-To debug the EOPF and processor code, use the experimental
-[LocalCluster configuration](https://github.com/RS-PYTHON/rs-dpr-service/blob/develop/docs/doc/index.md#experimental-configurations)
-of rs-dpr-service.
+
+### Debug EOPF and processor code
+
+Follow [Debug a processor locally](https://github.com/RS-PYTHON/rs-documentation/blob/develop/docs/developers/debug-processor.md)
+for the complete VS Code tutorial: use an existing processor image, mount the processor checkout, prepare a
+private configuration copy, and launch EOPF directly with a single-process Dask `LocalCluster`.
+Attaching only to rs-dpr-service or to the normal runner does not automatically debug the processor subprocess.
+The old processor/service `localcluster` image is not required.
+
+For local SeaweedFS, connect the debug container to `rspy-network` and use `http://seaweedfs-s3:9000`.
+Neither k3s nor a Gateway cluster is needed for this debug execution.
+Normal API executions still run in Jobs; their experimental `local_cluster` setting creates a `LocalCluster`
+inside the driver pod, not inside rs-dpr-service.
 
 ## Run all the notebooks
 
