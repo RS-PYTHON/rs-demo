@@ -44,6 +44,7 @@ the image already pulled by Docker (repeat for each processor you intend to run)
 ```shell
 bash k3s/import-image.sh dask-eopf-mockup
 # e.g. bash k3s/import-image.sh dask-l0 dask-s1ard
+# Also import dask-cpm3 when running a SAFE conversion.
 ```
 
 The k3s image store is separate from Docker's and persists across `docker compose down`, but **not** across
@@ -74,7 +75,7 @@ The [docker-compose.yml](https://github.com/RS-PYTHON/rs-demo/blob/develop/local
 |---|---|---|
 | `nginx` | <http://localhost> | Exposes the services behind a single address, like the Envoy Gateway in cluster mode. The Swagger page is at <http://localhost/docs> (for display only). |
 | `rs-server-*` | e.g. <http://localhost:8001/docs> (AUXIP), <http://localhost:8002/docs> (CADIP), <http://localhost:8003/catalog/api.html> (catalog), <http://localhost:8005/docs> (PRIP) | The rs-server services. |
-| `rs-dpr-service` | | rs-dpr-service; EOPF processing runs in a Kubernetes Job. |
+| `rs-dpr-service` | | rs-dpr-service; EOPF processing and SAFE conversions each run in a Kubernetes Job. |
 | `k3s`, `k3s-init` | | A local Kubernetes server for driver Jobs, and a one-shot initializer for RBAC, S3 credentials and the service account token. |
 | `adgs-station`, `cadip-station`, `lta-station`, `prip-station` | | Mockups of the stations, from [rs-testmeans](https://github.com/RS-PYTHON/rs-testmeans). |
 | `stac-browser-*` | <http://localhost:8101> (AUXIP), <http://localhost:8102> (CADIP), <http://localhost:8103> (catalog), <http://localhost:8105> (PRIP) | The STAC browsers. |
@@ -93,11 +94,14 @@ rs-dpr-service: the images built with the `latest-temp-cicd` tag are tagged `lat
 Only the image tag includes the Python and Dask versions; the service and nginx upstream are named `rs-dpr-service`.
 
 The Job template is in `local-mode/k3s/processing_job.yaml`: its resource requests and limits apply to the driver,
-with shared defaults for every processor (requests: 500m CPU / 4Gi memory; limits: 1 CPU / 4Gi memory),
-separately from `DASK_MEMORY_EOPF` and `DASK_CORES_EOPF` for the Dask workers. It uses `hostNetwork` and the Docker
-DNS to reach the Compose services. `k3s/rbac.yaml` mirrors the permissions of the rs-dpr-service Helm chart;
-keep these permissions in sync when the chart changes. This local setup does not configure a ResourceQuota or
-LimitRange. The k3s ServiceAccount token is stored in a Docker volume, not in the service image.
+with shared defaults for every processor (requests: 500m CPU / 16Gi memory; limits: 1 CPU / 16Gi memory),
+separately from `DASK_MEMORY_EOPF` and `DASK_CORES_EOPF` for Dask workers. The template uses `IfNotPresent` so k3s
+runs images imported from Docker, plus `hostNetwork` and the Docker DNS to reach Compose services. EOPF Jobs connect
+to their Dask cluster; SAFE conversion Jobs use the CPM3 image and a local threaded Dask scheduler. The service
+logs Job creation and Pod readiness, relays runner logs, and reconnects if Kubernetes interrupts a log stream.
+`k3s/rbac.yaml` mirrors the permissions of the rs-dpr-service Helm chart; keep these permissions in sync when the
+chart changes. This local setup does not configure a ResourceQuota or LimitRange. The k3s ServiceAccount token is
+stored in a Docker volume, not in the service image.
 
 ## Test your local source code
 
