@@ -1,0 +1,28 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "id": "s00_adf_utmts",
+  "title": "AUX files of type S00__ADF_UTMTS",
+  "description": "Tiling system of the Sentinel-1 ARD NRB products: the Sentinel-2 tiling grid (MGRS) in the KML format, published by the NASA HLS project.",
+  "license": "other",
+  "extent": {
+    "spatial": {"bbox": [[-180.0, -90.0, 180.0, 90.0]]},
+    "temporal": {"interval": [["2015-06-22T00:00:00Z", "2100-01-01T00:00:00Z"]]}
+  },
+  "providers": [
+    {
+      "name": "NASA Harmonized Landsat and Sentinel-2 (HLS)",
+      "roles": ["producer", "licensor"],
+      "url": "https://hls.gsfc.nasa.gov/products-description/tiling-system/"
+    },
+    {"name": "Reference System", "roles": ["host"], "url": "https://home.rs-python.eu/"}
+  ],
+  "links": [
+    {
+      "rel": "describedby",
+      "href": "https://s1.pages.eopf.copernicus.eu/s1-ard/main/adf/mission_static.html#s00-adf-utmts",
+      "type": "text/html",
+      "title": "S00__ADF_UTMTS in the Sentinel-1 ARD documentation"
+    }
+  ]
+}

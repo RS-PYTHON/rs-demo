@@ -1,0 +1,29 @@
+{
+  "processor": {"name": "s1_ard", "version": "1.2.0"},
+  "pipeline": "SLC__1_NRB__1",
+  "priority": "low",
+  "processing_mode": ["always"],
+  "input_collections": ["s01siwslc", "s01sewslc", "s01ssmslc"],
+  "auxiliary_product_to_collection_identifier": [
+    {"product_type": "IW_ETA__AX", "collection_name": "s1-l1-iw-etad", "source": "catalog"},
+    {"product_type": "EW_ETA__AX", "collection_name": "s1-l1-ew-etad", "source": "catalog"},
+    {"product_type": "SM_ETA__AX", "collection_name": "s1-l1-sm-etad", "source": "catalog"},
+    {"product_type": "AUX_POEORB", "collection_name": "s1-aux_poeorb"},
+    {"product_type": "AUX_MOEORB", "collection_name": "s1-aux_moeorb"},
+    {"product_type": "AUX_RESORB", "collection_name": "s1-aux_resorb"},
+    {"product_type": "AUX_PREORB", "collection_name": "s1-aux_preorb"},
+    {"product_type": "ADF_UTMTS", "collection_name": "s00_adf_utmts", "source": "catalog"},
+    {"product_type": "*", "collection_name": "copernicus-dem", "source": "earthdatahub"}
+  ],
+  "generated_product_to_collection_identifier": [
+    {"name": "cslcs", "product_type": "S01SIWCSL", "collection_name": "s01siwcsl"},
+    {"name": "cslcs", "product_type": "S01SEWCSL", "collection_name": "s01sewcsl"},
+    {"name": "cslcs", "product_type": "S01SSMCSL", "collection_name": "s01ssmcsl"},
+    {"name": "gslcs", "product_type": "S01SIWGSL", "collection_name": "s01siwgsl"},
+    {"name": "gslcs", "product_type": "S01SEWGSL", "collection_name": "s01sewgsl"},
+    {"name": "gslcs", "product_type": "S01SSMGSL", "collection_name": "s01ssmgsl"},
+    {"name": "nrb", "product_type": "S01SIWNRB", "collection_name": "s01siwnrb"},
+    {"name": "nrb", "product_type": "S01SEWNRB", "collection_name": "s01sewnrb"},
+    {"name": "nrb", "product_type": "S01SSMNRB", "collection_name": "s01ssmnrb"}
+  ]
+}
