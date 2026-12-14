@@ -232,10 +232,7 @@ async def deploy_prefect(
 
         # Reload all rs-client-libraries modules
         for module in list(sys.modules.values()):
-            if any(
-                module.__name__.startswith(prefix)
-                for prefix in ["rs_client.", "rs_common.", "rs_workflows."]
-            ):
+            if any(module.__name__.startswith(prefix) for prefix in ["rs_client.", "rs_common.", "rs_workflows."]):
                 reload(module)
 
         # Deploy the flows
@@ -364,10 +361,7 @@ async def run_prefect_flow_python(
     print("Run flow from python code")
     # Reload all rs-client-libraries modules
     for module in list(sys.modules.values()):
-        if any(
-            module.__name__.startswith(prefix)
-            for prefix in ["rs_client.", "rs_common.", "rs_workflows."]
-        ):
+        if any(module.__name__.startswith(prefix) for prefix in ["rs_client.", "rs_common.", "rs_workflows."]):
             reload(module)
 
     # Make sure to call the python function from its reloaded module

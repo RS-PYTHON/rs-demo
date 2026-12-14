@@ -33,9 +33,7 @@ KEEP_THIS_NOTEBOOK_OPEN = "Keep this notebook open (when called from command lin
 local_mode: bool = os.getenv("RSPY_LOCAL_MODE") == "1"
 cluster_mode: bool = not local_mode
 
-OWNER_ID = (
-    os.environ["JUPYTERHUB_USER"] if cluster_mode else os.environ["RSPY_HOST_USER"]
-)
+OWNER_ID = os.environ["JUPYTERHUB_USER"] if cluster_mode else os.environ["RSPY_HOST_USER"]
 
 
 def get_ip_address() -> str:
