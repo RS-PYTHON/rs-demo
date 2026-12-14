@@ -1,0 +1,30 @@
+{
+  "type": "Feature",
+  "stac_version": "1.1.0",
+  "stac_extensions": ["https://stac-extensions.github.io/file/v2.1.0/schema.json"],
+  "id": "S2A_OPER_GIP_TILPAR_MPC__20151209T095117_V20150622T000000_21000101T000000_B00",
+  "geometry": null,
+  "properties": {
+    "datetime": "2015-06-22T00:00:00Z",
+    "product:type": "ADF_UTMTS",
+    "start_datetime": "2015-06-22T00:00:00Z",
+    "end_datetime": "2100-01-01T00:00:00Z",
+    "processing:datetime": "2015-12-09T09:51:17Z",
+    "expires": "2100-01-01T00:00:00Z"
+  },
+  "links": [
+    {
+      "rel": "via",
+      "href": "https://hls.gsfc.nasa.gov/wp-content/uploads/2016/03/S2A_OPER_GIP_TILPAR_MPC__20151209T095117_V20150622T000000_21000101T000000_B00.kml",
+      "type": "application/vnd.google-earth.kml+xml",
+      "title": "Source of the KML file"
+    }
+  ],
+  "assets": {
+    "S2A_OPER_GIP_TILPAR_MPC__20151209T095117_V20150622T000000_21000101T000000_B00.kml": {
+      "type": "application/vnd.google-earth.kml+xml",
+      "title": "S2A_OPER_GIP_TILPAR_MPC__20151209T095117_V20150622T000000_21000101T000000_B00.kml",
+      "roles": ["data"]
+    }
+  }
+}
