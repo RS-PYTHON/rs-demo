@@ -31,7 +31,7 @@ template:
             resources:
               requests:
                 cpu: 500m
-                memory: 16Gi
+                memory: 4Gi
               limits:
                 cpu: "1"
-                memory: 16Gi
+                memory: 4Gi
