@@ -6,3 +6,6 @@ __pycache__
 tmp
 # Macos FinderView
 .DS_Store
+
+# Timing summary of the S1 ARD processing notebook
+notebooks/demos/s1_ard_processing_timing/
