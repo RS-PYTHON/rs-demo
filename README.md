@@ -8,7 +8,7 @@ Compose.
 
 | Folder | Content |
 |---|---|
-| `notebooks/demos` | Demonstrations of the main use cases: search the stations, stage and process Sentinel-1 and Sentinel-3 products, inspect the generated products. |
+| `notebooks/demos` | Demonstrations of the main use cases: search the stations, stage and process Sentinel-1, Sentinel-3 and Cristal products, inspect the generated products. |
 | `notebooks/tutorials` | Tutorials, e.g. `prefect+dask` that shows how to run and deploy Prefect flows and use Dask from Jupyter. |
 | `notebooks/init-prefect` | Notebooks used by the administrators to [initialise the processing environment](https://github.com/RS-PYTHON/rs-documentation/blob/develop/docs/administration/init-processing-environment.md): `env-vars` Prefect block, `processing-storage-configuration` Prefect variable. |
 | `notebooks/init-dask-clusters` | Notebooks to [create the Dask clusters](https://github.com/RS-PYTHON/rs-workflow-env/blob/develop/docs/dask-clusters.md) of the staging and of the DPR processors. |

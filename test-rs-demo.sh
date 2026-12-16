@@ -20,14 +20,25 @@
 # - always cleans up docker compose
 
 set -euo pipefail
-set -x
 
 #############################
 # Configuration
 #############################
 
+SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 COMPOSE_FILE="docker-compose-test-tag.yml"
 LOG_LINES=200
+
+# Output directory of the executed notebooks
+OUTPUT_DIR="${SCRIPT_DIR}/local-mode/notebook-outputs"
+rm -rf "${OUTPUT_DIR}"
+mkdir -p "${OUTPUT_DIR}"
+
+# Also write the log of this script in the output directory. If the run fails outside of the notebooks
+# (e.g. the docker images cannot be pulled), the CI/CD report displays the error from this log
+# (RS-PYTHON/actions report-notebooks).
+exec > >(tee "${OUTPUT_DIR}/test-rs-demo.log") 2>&1
+set -x
 
 #############################
 # Checkout branch
@@ -85,7 +96,47 @@ set -e
 # Copy notebook logs from container
 #############################
 
-docker cp jupyter:/tmp/notebook-outputs/ ./notebook-outputs/ 2>/dev/null || true
+# Copy the directory content ('/.'), not the directory itself, because the output directory already exists
+docker cp jupyter:/tmp/notebook-outputs/. "${OUTPUT_DIR}/" 2>/dev/null || true
+
+#############################
+# Check the blocking calls
+#############################
+
+# In the debug docker images, BlockBuster is activated in local mode (INSTALLED_BLOCKBUSTER=true and
+# RSPY_LOCAL_MODE=true). It raises a BlockingError when a service calls a blocking function from an asyncio event loop.
+# The error and its traceback are written in the service logs. The logs of all the services are interleaved, so
+# search each service separately (without the log prefix) to keep the traceback lines of a same service together.
+BLOCKING_LOG="${OUTPUT_DIR}/blocking-errors.log"
+: > "${BLOCKING_LOG}"
+BLOCKING_ERRORS=0
+for svc in $(docker compose -f "${COMPOSE_FILE}" ps --all --services); do
+  svc_logs=$(docker compose -f "${COMPOSE_FILE}" logs --no-color --no-log-prefix "${svc}" 2>&1 || true)
+  svc_errors=$(grep -c "BlockingError: Blocking call to" <<< "${svc_logs}" || true)
+  if [[ ${svc_errors} -ne 0 ]]; then
+    BLOCKING_ERRORS=$((BLOCKING_ERRORS + svc_errors))
+    {
+      echo "============================================================"
+      echo "🧩 Service: ${svc} (${svc_errors} BlockingError)"
+      echo "============================================================"
+      # Keep many lines around the match: before it for the traceback, after it for the 'Call stack:' section
+      # that Python prints after a '--- Logging error ---'
+      grep -B 80 -A 40 "BlockingError: Blocking call to" <<< "${svc_logs}" || true
+      echo ""
+    } >> "${BLOCKING_LOG}"
+  fi
+done
+
+if [[ ${BLOCKING_ERRORS} -ne 0 ]]; then
+  set +x
+  echo ""
+  echo "#############################################"
+  echo "# ❌ BlockBuster detected blocking calls in the services (${BLOCKING_ERRORS} BlockingError found)"
+  echo "# 📋 Showing the first 600 lines, the full log is in: ${BLOCKING_LOG}"
+  echo "#############################################"
+  head -n 600 "${BLOCKING_LOG}"
+  set -x
+fi
 
 #############################
 # Handle failure
@@ -123,6 +174,14 @@ fi
 #############################
 
 docker compose -f "${COMPOSE_FILE}" down -v
+
+if [[ ${BLOCKING_ERRORS} -ne 0 ]]; then
+  echo ""
+  echo "#############################################"
+  echo "# ❌ Notebooks succeeded but BlockBuster detected blocking calls in the services"
+  echo "#############################################"
+  exit 1
+fi
 
 echo ""
 echo "#############################################"

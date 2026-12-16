@@ -35,7 +35,7 @@ services:
       - rs-server-prip
       - rs-server-catalog
       - rs-server-staging
-      - rs-dpr-service_py3.13.16-2026.7.1
+      - rs-dpr-service_py3.13.18-2026.7.1
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
 
@@ -158,7 +158,8 @@ services:
 
       CATALOG_METADATA_TITLE: "RS-PYTHON STAC Catalog"
       ENABLE_TRANSACTIONS_EXTENSIONS: 1
-      CORS_METHODS: 'GET,POST,OPTIONS'
+      # Allow STAC Browser management requests across origins.
+      CORS_METHODS: 'GET,POST,PUT,PATCH,DELETE,OPTIONS'
       CORS_CREDENTIALS: "true"
       CORS_HEADERS: '*'
       PREFIX_PATH: "/catalog"
@@ -290,9 +291,9 @@ services:
   # image: ghcr.io/rs-python/dask/l0/localcluster
   # image: ghcr.io/rs-python/dask/s1ard/localcluster
   # ...
-  rs-dpr-service_py3.13.16-2026.7.1:
-    image: ghcr.io/rs-python/rs-dpr-service_py3.13.16-2026.7.1:latest
-    container_name: rs-dpr-service_py3.13.16-2026.7.1
+  rs-dpr-service_py3.13.18-2026.7.1:
+    image: ghcr.io/rs-python/rs-dpr-service_py3.13.18-2026.7.1:latest
+    container_name: rs-dpr-service_py3.13.18-2026.7.1
     ports:
       - 6003:8000
     depends_on:
@@ -427,17 +428,14 @@ services:
     env_file:
       - .env
     environment:
-      SB_authConfig: |
-            {
-              "type": "openIdConnect",
-              "openIdConnectUrl": "https://iam.dev-rspy-ovh.esa-copernicus.eu/realms/rspy/.well-known/openid-configuration",
-              "oidcConfig": {
-                "client_id": "fastapi_public"
-              }
-            }
+      # Local Catalog is anonymous; do not start OIDC login on API errors.
+      SB_authConfig: "null"
       SB_allowExternalAccess: false
       SB_historyMode: history
       SB_catalogUrl: http://127.0.0.1:8003/catalog
+      # Local Catalog needs no login; keep the real OPTIONS permission check.
+      SB_transactionsRequireLogin: "false"
+      SB_transactionsRequirePreflight: "true"
       SB_detectLocaleFromBrowser: true
       SB_socialSharing: email,bsky,mastodon
       SB_displayOverviewsForChildren: "true"
@@ -545,6 +543,7 @@ services:
     image: ghcr.io/rs-python/dask/mockup/local:latest
     environment:
       PYTHONPATH: /opt/rs-demo-ext
+      AWS_ALLOW_HTTP: "true"
     volumes:
       - ../notebooks/resources/dask_gateway/dask_gateway_local_ext.py:/opt/rs-demo-ext/dask_gateway_local_ext.py:ro
       - ../notebooks/resources/dask_gateway/dask_gateway_config.py:/opt/rs-demo-ext/dask_gateway_config.py:ro
@@ -630,7 +629,7 @@ services:
       - ./scripts/init_multiple_dbs.sh:/docker-entrypoint-initdb.d/init_multiple_dbs.sh:ro
 
   catalog-db:
-    image: ghcr.io/stac-utils/pgstac:v0.10.0
+    image: ghcr.io/stac-utils/pgstac:v0.10.2
     ports:
       - ${PGSTAC_PORT}:5432
     env_file:
@@ -652,7 +651,7 @@ services:
 
   pgstac-post-actions: # post actions for catalog-db
     container_name: pgstac-post-actions
-    image: ghcr.io/stac-utils/pgstac-pypgstac:v0.10.0
+    image: ghcr.io/stac-utils/pgstac-pypgstac:v0.10.2
     depends_on:
       catalog-db:
         condition: service_healthy
@@ -674,7 +673,7 @@ services:
 
   # Use seaweedfs for temp s3 storage
   seaweedfs-s3:
-    image: chrislusf/seaweedfs:4.48
+    image: chrislusf/seaweedfs:4.57
     environment:
       AWS_ACCESS_KEY_ID: ${S3_ACCESSKEY}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRETKEY}
@@ -797,7 +796,7 @@ services:
       - jupyter
       # Use the rs-dpr-service container with same python and dask version as the
       # mockup DPR processor, which is the only processor used in the demos.
-      - rs-dpr-service_py3.13.16-2026.7.1
+      - rs-dpr-service_py3.13.18-2026.7.1
     entrypoint: tail # use this so this service stays alive
     command: -F anything
 
