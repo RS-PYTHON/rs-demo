@@ -50,3 +50,7 @@ notebooks/sprints/sprint37/1044_several_python_dask.ipynb
 
 # Ignore CRISTAL L0 ADF initialization, requires private S3 input bucket and AES key
 notebooks/init-catalog/init-catalog-cristal-l0.ipynb
+
+# Ignore the S1 ARD tiling system initialization, it runs only in cluster mode: it requires the copernicus Prefect secret
+# block and bucket, and downloads the KML file from the NASA HLS website
+notebooks/init-catalog/init-catalog-s1ard-tiling-system.ipynb
