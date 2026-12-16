@@ -92,6 +92,9 @@ set +e
 NOTEBOOKS_STATUS=$?
 set -e
 
+# Disable trace mode
+set -x
+
 #############################
 # Copy notebook logs from container
 #############################
