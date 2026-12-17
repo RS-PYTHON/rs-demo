@@ -94,14 +94,25 @@ rs-dpr-service: the images built with the `latest-temp-cicd` tag are tagged `lat
 Only the image tag includes the Python and Dask versions; the service and nginx upstream are named `rs-dpr-service`.
 
 The Job template is in `local-mode/k3s/processing_job.yaml`: its resource requests and limits apply to the driver,
-with shared defaults for every processor (requests: 500m CPU / 16Gi memory; limits: 1 CPU / 16Gi memory),
+with shared local defaults for every processor (requests: 500m CPU / 4Gi memory; limits: 1 CPU / 4Gi memory),
 separately from `DASK_MEMORY_EOPF` and `DASK_CORES_EOPF` for Dask workers. The template uses `IfNotPresent` so k3s
 runs images imported from Docker, plus `hostNetwork` and the Docker DNS to reach Compose services. EOPF Jobs connect
 to their Dask cluster; SAFE conversion Jobs use the CPM3 image and a local threaded Dask scheduler. The service
-logs Job creation and Pod readiness, relays runner logs, and reconnects if Kubernetes interrupts a log stream.
+logs Job creation and the observed Pod `Running` phase (not a readiness guarantee), relays runner logs, and retries
+interrupted Kubernetes log reads with timestamp-based, best-effort resumption.
 `k3s/rbac.yaml` mirrors the permissions of the rs-dpr-service Helm chart; keep these permissions in sync when the
 chart changes. This local setup does not configure a ResourceQuota or LimitRange. The k3s ServiceAccount token is
 stored in a Docker volume, not in the service image.
+
+For Prefect log streaming, nginx rewrites `/dpr/processes/<processor>/jobs/<job-id>/logs` to
+`/dpr/jobs/<job-id>/logs`, matching the cluster HTTPRoute behaviour. Buffering is disabled for this SSE route.
+After changing `nginx.conf` in a running local setup, validate and reload it with
+`docker compose exec nginx nginx -t && docker compose exec nginx nginx -s reload`.
+
+The service's default template uses 16Gi; the 4Gi local override leaves room for the other Compose services.
+Increase it only when the workload requires it and the local node has enough allocatable capacity.
+A Pod stuck in `Pending` with `Insufficient memory` has not started the processor.
+Neither template sets a startup timeout or execution deadline by default.
 
 ## Test your local source code
 
