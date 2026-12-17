@@ -78,8 +78,7 @@ async def _init_dask_cluster_main_env(
             )
         except Exception as exc:
             raise RuntimeError(
-                "Could not get the prefect processing-storage-configuration "
-                "variable. Exception",
+                "Could not get the prefect processing-storage-configuration " "variable. Exception",
             ) from exc
 
         if isinstance(prefect_values, dict):

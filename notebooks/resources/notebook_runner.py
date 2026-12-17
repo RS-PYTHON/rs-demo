@@ -119,8 +119,7 @@ def run_notebook(
                 print(line)
     if proc.returncode:
         raise RuntimeError(
-            f"The execution of {input_path} failed: "
-            f"see its executed notebook {output_path}",
+            f"The execution of {input_path} failed: " f"see its executed notebook {output_path}",
         )
 
 

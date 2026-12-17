@@ -6,3 +6,8 @@ __pycache__
 tmp
 # Macos FinderView
 .DS_Store
+
+# Timing summary of the S1 ARD processing notebook
+notebooks/demos/s1_ard_processing_timing/
+# Duration summary of the Sentinel-3 production chain notebook
+notebooks/demos/s3_production_chain/

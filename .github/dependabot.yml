@@ -17,8 +17,8 @@
 
 version: 2
 updates:
-  # SeaweedFS image of the local mode (S3 storage).
-  # Only SeaweedFS is updated for now (most other images are ours, with the 'latest' tag):
+  # Third-party images of the local mode: SeaweedFS (S3 storage) and pgstac (catalog database).
+  # Only these images are updated (most other images are ours, with the 'latest' tag):
   # add other images to the 'allow' list to update them too.
   - package-ecosystem: "docker-compose"
     directory: "/local-mode"
@@ -26,3 +26,11 @@ updates:
       interval: "daily"
     allow:
       - dependency-name: "chrislusf/seaweedfs"
+      # ghcr.io/stac-utils/pgstac and ghcr.io/stac-utils/pgstac-pypgstac
+      - dependency-name: "stac-utils/pgstac*"
+    groups:
+      # The pgstac database and the pypgstac image that runs its post actions must have the same version:
+      # update them in a single pull request
+      pgstac:
+        patterns:
+          - "stac-utils/pgstac*"

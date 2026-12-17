@@ -146,9 +146,7 @@ def _init_dask_cluster_venv(
     # Read the JUPYTERHUB_API_TOKEN env var from the Prefect blocks
     read_jupyter_token()
 
-    gateway_address = os.environ[
-        "DASK_GATEWAY_ADDRESS" if cluster_mode else local_mode_address
-    ]
+    gateway_address = os.environ["DASK_GATEWAY_ADDRESS" if cluster_mode else local_mode_address]
     printflush(
         f"Connecting to dask gateway for {cluster_label!r}: {gateway_address} ...",
     )
@@ -181,8 +179,7 @@ def _init_dask_cluster_venv(
                 (
                     report.name
                     for report in clusters
-                    if isinstance(report.options, dict)
-                    and report.options.get("cluster_name") == cluster_label
+                    if isinstance(report.options, dict) and report.options.get("cluster_name") == cluster_label
                 ),
                 None,
             )
@@ -193,8 +190,7 @@ def _init_dask_cluster_venv(
                 (
                     report.name
                     for report in clusters
-                    if (report.options.get("image") == image)
-                    and (report.options.get("cluster_name") == cluster_label)
+                    if (report.options.get("image") == image) and (report.options.get("cluster_name") == cluster_label)
                 ),
                 None,
             )
@@ -209,11 +205,7 @@ def _init_dask_cluster_venv(
         if requested_env := kwargs.get("environment"):
             report = next(rep for rep in clusters if rep.name == existing)
             existing_env = (report.options or {}).get("environment") or {}
-            if missing := {
-                key: value
-                for key, value in requested_env.items()
-                if existing_env.get(key) != value
-            }:
+            if missing := {key: value for key, value in requested_env.items() if existing_env.get(key) != value}:
                 printflush(
                     f"⚠️ The existing dask cluster {existing!r} was created "
                     "without these environment variables, shut it down to "
@@ -233,9 +225,7 @@ def _init_dask_cluster_venv(
                 "worker_memory": worker_memory,
                 "cluster_max_workers": scale + 1,
                 "cluster_max_cores": (scale + 1) * worker_cores,
-                "cluster_max_memory": (scale + 1)
-                * worker_memory
-                * (2**30),  # from GB to B
+                "cluster_max_memory": (scale + 1) * worker_memory * (2**30),  # from GB to B
                 "scheduler_memory_limit": scheduler_memory_limit,
                 "namespace": gateway_namespace,
                 "image": image,
@@ -308,10 +298,7 @@ def _init_dask_cluster_venv(
             pkg
             for pkg in freeze.freeze()
             if any(
-                [
-                    pkg.startswith(f"{name}==") or pkg.startswith(f"{name} @")
-                    for name in pkg_names
-                ],
+                [pkg.startswith(f"{name}==") or pkg.startswith(f"{name} @") for name in pkg_names],
             )
         ]
 
