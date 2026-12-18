@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
+
 from dask_gateway_local_ext import NamedLocalClusterConfig
 from dask_gateway_server.options import Options, String
 
@@ -22,4 +24,5 @@ c.LocalBackend.cluster_config_class = NamedLocalClusterConfig
 # Expose cluster_name as a valid option for gateway.new_cluster(...).
 c.Backend.cluster_options = Options(
     String("cluster_name", default="", label="Cluster Name"),
+    String("image", default=os.environ["DASK_IMAGE"], label="Image"),
 )

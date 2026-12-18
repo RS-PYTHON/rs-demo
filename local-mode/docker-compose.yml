@@ -35,7 +35,7 @@ services:
       - rs-server-prip
       - rs-server-catalog
       - rs-server-staging
-      - rs-dpr-service_py3.13.18-2026.7.1
+      - rs-dpr-service
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
 
@@ -287,19 +287,27 @@ services:
   # RS-DPR-SERVICE #
   ##################
 
-  # NOTE: to debug using a dask LocalCluster, use one of the images:
-  # image: ghcr.io/rs-python/dask/l0/localcluster
-  # image: ghcr.io/rs-python/dask/s1ard/localcluster
-  # ...
-  rs-dpr-service_py3.13.18-2026.7.1:
+  rs-dpr-service:
     image: ghcr.io/rs-python/rs-dpr-service_py3.13.18-2026.7.1:latest
-    container_name: rs-dpr-service_py3.13.18-2026.7.1
+    container_name: rs-dpr-service
     ports:
       - 6003:8000
     depends_on:
-      - postgres
+      postgres:
+        condition: service_started
+      k3s-init:
+        condition: service_completed_successfully
     env_file:
       - .env
+    environment:
+      KUBERNETES_SERVICE_HOST: k3s
+      KUBERNETES_SERVICE_PORT: "6443"
+      DPR_PROCESSING_JOB_NAMESPACE: processing
+      DPR_PROCESSING_JOB_S3_SECRET: rs-dpr-service-obs
+      DPR_PROCESSING_JOB_CONFIG: /etc/rs-dpr-service/processing_job.yaml
+    volumes:
+      - k3s-sa:/var/run/secrets/kubernetes.io/serviceaccount:ro
+      - ./k3s/processing_job.yaml:/etc/rs-dpr-service/processing_job.yaml:ro
     # environment:
       # RSPY_LOCAL_MODE: 0 # set to 0 to use the apikey-manager
       # RSPY_UAC_CHECK_URL: http://apikey-manager:8000/auth/check_key # optional
@@ -526,10 +534,44 @@ services:
   # DASK #
   ########
 
+  k3s:
+    image: rancher/k3s:v1.32.13-k3s1
+    hostname: rspy-k3s
+    privileged: true
+    command:
+      - server
+      - --tls-san=k3s
+      - --disable=traefik,servicelb,metrics-server,local-storage,coredns
+      - --disable-helm-controller
+      - --disable-network-policy
+      - --disable-cloud-controller
+      - --disable-kube-proxy
+      - --kubelet-arg=resolv-conf=/etc/resolv.conf
+    tmpfs:
+      - /run
+      - /var/run
+    volumes:
+      - k3s-data:/var/lib/rancher/k3s
+      - k3s-config:/etc/rancher/k3s
+
+  k3s-init:
+    image: rancher/k3s:v1.32.13-k3s1
+    entrypoint: ["/bin/sh", "/config/init.sh"]
+    depends_on:
+      - k3s
+    environment:
+      S3_ACCESSKEY: ${S3_ACCESSKEY}
+      S3_SECRETKEY: ${S3_SECRETKEY}
+    volumes:
+      - k3s-config:/etc/rancher/k3s:ro
+      - k3s-sa:/out
+      - ./k3s:/config:ro
+
   dask-cpm3:
     image: ghcr.io/rs-python/dask/cpm3/local:latest
     environment:
       PYTHONPATH: /opt/rs-demo-ext
+      DASK_IMAGE: ghcr.io/rs-python/dask/cpm3/local:latest
     volumes:
       - ../notebooks/resources/dask_gateway/dask_gateway_local_ext.py:/opt/rs-demo-ext/dask_gateway_local_ext.py:ro
       - ../notebooks/resources/dask_gateway/dask_gateway_config.py:/opt/rs-demo-ext/dask_gateway_config.py:ro
@@ -543,6 +585,7 @@ services:
     image: ghcr.io/rs-python/dask/mockup/local:latest
     environment:
       PYTHONPATH: /opt/rs-demo-ext
+      DASK_IMAGE: ghcr.io/rs-python/dask/mockup/local:latest
       AWS_ALLOW_HTTP: "true"
     volumes:
       - ../notebooks/resources/dask_gateway/dask_gateway_local_ext.py:/opt/rs-demo-ext/dask_gateway_local_ext.py:ro
@@ -559,6 +602,7 @@ services:
     image: ghcr.io/rs-python/dask/l0/local:latest
     environment:
       PYTHONPATH: /opt/rs-demo-ext
+      DASK_IMAGE: ghcr.io/rs-python/dask/l0/local:latest
     volumes:
       - ../notebooks/resources/dask_gateway/dask_gateway_local_ext.py:/opt/rs-demo-ext/dask_gateway_local_ext.py:ro
       - ../notebooks/resources/dask_gateway/dask_gateway_config.py:/opt/rs-demo-ext/dask_gateway_config.py:ro
@@ -573,6 +617,7 @@ services:
     image: ghcr.io/rs-python/dask/s1ard/local:latest
     environment:
       PYTHONPATH: /opt/rs-demo-ext
+      DASK_IMAGE: ghcr.io/rs-python/dask/s1ard/local:latest
     volumes:
       - ../notebooks/resources/dask_gateway/dask_gateway_local_ext.py:/opt/rs-demo-ext/dask_gateway_local_ext.py:ro
       - ../notebooks/resources/dask_gateway/dask_gateway_config.py:/opt/rs-demo-ext/dask_gateway_config.py:ro
@@ -587,6 +632,7 @@ services:
     image: ghcr.io/rs-python/dask/s3olci/local:latest
     environment:
       PYTHONPATH: /opt/rs-demo-ext
+      DASK_IMAGE: ghcr.io/rs-python/dask/s3olci/local:latest
     volumes:
       - ../notebooks/resources/dask_gateway/dask_gateway_local_ext.py:/opt/rs-demo-ext/dask_gateway_local_ext.py:ro
       - ../notebooks/resources/dask_gateway/dask_gateway_config.py:/opt/rs-demo-ext/dask_gateway_config.py:ro
@@ -601,6 +647,7 @@ services:
     image: ghcr.io/rs-python/dask/staging/local:latest
     environment:
       PYTHONPATH: /opt/rs-demo-ext
+      DASK_IMAGE: ghcr.io/rs-python/dask/staging/local:latest
     volumes:
       - ../notebooks/resources/dask_gateway/dask_gateway_local_ext.py:/opt/rs-demo-ext/dask_gateway_local_ext.py:ro
       - ../notebooks/resources/dask_gateway/dask_gateway_config.py:/opt/rs-demo-ext/dask_gateway_config.py:ro
@@ -794,9 +841,7 @@ services:
       - catalog-db
       - seaweedfs-s3
       - jupyter
-      # Use the rs-dpr-service container with same python and dask version as the
-      # mockup DPR processor, which is the only processor used in the demos.
-      - rs-dpr-service_py3.13.18-2026.7.1
+      - rs-dpr-service
     entrypoint: tail # use this so this service stays alive
     command: -F anything
 
@@ -809,6 +854,9 @@ services:
 volumes:
   seaweedfs_storage: {}
   prefect_storage: {}
+  k3s-data: {}
+  k3s-config: {}
+  k3s-sa: {}
 
   # Used to:
   #   - write a file lock
