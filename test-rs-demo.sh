@@ -82,6 +82,7 @@ cd local-mode
 DOCKER_TAG="${DOCKER_TAG:-latest}"
 ./test-docker-tag.sh "${DOCKER_TAG}"
 docker compose -f "${COMPOSE_FILE}" up cicd -d
+COMPOSE_FILE="${COMPOSE_FILE}" bash k3s/import-image.sh dask-eopf-mockup
 
 #############################
 # Run notebooks & get status
