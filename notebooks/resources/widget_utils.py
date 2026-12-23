@@ -18,6 +18,7 @@ WARNING: AFTER EACH MODIFICATION, RESTART THE JUPYTER NOTEBOOK KERNEL !
 """
 
 import asyncio
+import codecs
 import inspect
 import json
 import os
@@ -331,13 +332,26 @@ async def run_prefect_flow_cmd(
         stderr=asyncio.subprocess.STDOUT,
     )
 
-    async for raw_line in process.stdout:
-        line = raw_line.decode()
-        print(line, end="")  # keep standard output
+    if process.stdout is None:
+        raise RuntimeError("Prefect CLI stdout was not captured")
+
+    decoder = codecs.getincrementaldecoder("utf-8")()
+    pending = ""
+
+    def consume_output(text: str):
+        nonlocal flow_run_id, pending
+        print(text, end="")
         if flow_run_id is None:
-            match = uuid_regex.search(line)
+            pending += text
+            match = uuid_regex.search(pending)
             if match:
                 flow_run_id = match.group(1)
+            else:
+                pending = pending.rsplit("\n", 1)[-1]
+
+    while raw_chunk := await process.stdout.read(16384):
+        consume_output(decoder.decode(raw_chunk))
+    consume_output(decoder.decode(b"", final=True))
 
     returncode = await process.wait()
 
