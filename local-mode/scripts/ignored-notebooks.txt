@@ -54,3 +54,6 @@ notebooks/init-catalog/init-catalog-cristal-l0.ipynb
 # Ignore the S1 ARD tiling system initialization, it runs only in cluster mode: it requires the copernicus Prefect secret
 # block and bucket, and downloads the KML file from the NASA HLS website
 notebooks/init-catalog/init-catalog-s1ard-tiling-system.ipynb
+# The catalog load test requires an approved test cluster and can overload the catalog and database.
+# It sends 2000 search requests to rs-server-catalog
+notebooks/sprints/sprint44/catalog_search_load/catalog_search_load.ipynb
